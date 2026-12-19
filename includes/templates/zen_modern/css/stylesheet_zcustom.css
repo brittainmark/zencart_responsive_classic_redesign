@@ -3932,6 +3932,7 @@ body {
          margin-left: 0;
          min-width: 44px;
          min-height: 44px;
+         mix-blend-mode: multiply;
     }
      .shopping_cart_spacer {
          display: flex;
