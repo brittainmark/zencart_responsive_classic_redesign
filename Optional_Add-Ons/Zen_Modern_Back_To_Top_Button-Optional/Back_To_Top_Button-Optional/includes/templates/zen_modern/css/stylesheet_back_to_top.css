@@ -54,3 +54,11 @@
     bottom: auto;
     right: auto;
 }
+
+/* Suppress floating cart during Back to Top on product pages only. */
+body#productinfoBody.rcr-scrolling-to-top #floatingCartBar {
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: none !important;
+}
