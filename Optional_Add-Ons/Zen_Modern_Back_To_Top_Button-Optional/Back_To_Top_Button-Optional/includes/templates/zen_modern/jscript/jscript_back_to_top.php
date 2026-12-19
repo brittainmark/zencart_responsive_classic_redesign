@@ -27,16 +27,31 @@
     landmark.appendChild(button);
     document.body.appendChild(landmark);
 
-    var cart = document.getElementById('floatingCartBar');
+    var cart = null;
+    var cartObserver = new MutationObserver(update);
+    var resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(positionBackToTop) : null;
+
+    function findCart() {
+      var current = document.getElementById('floatingCartBar');
+      if (current === cart) return;
+      cartObserver.disconnect();
+      if (resizeObserver) resizeObserver.disconnect();
+      cart = current;
+      if (cart) {
+        cartObserver.observe(cart, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        if (resizeObserver) resizeObserver.observe(cart);
+      }
+    }
 
     // Automatically position above floating cart
     function positionBackToTop() {
+      findCart();
       var bottom = 20;
 
-      if (cart && cart.classList.contains('is-visible')) {
+      if (cart && !cart.hidden && getComputedStyle(cart).visibility !== 'hidden' && getComputedStyle(cart).display !== 'none' && Number(getComputedStyle(cart).opacity) > 0) {
         var rect = cart.getBoundingClientRect();
 
-        if (rect.height > 0) {
+        if (rect.height > 0 && rect.top < window.innerHeight && rect.bottom > 0) {
           bottom = Math.max(
             20,
             window.innerHeight - rect.top + 10
@@ -71,28 +86,43 @@
 
     window.addEventListener('resize', update);
 
-    // Watch floating cart visibility changes
-    if (cart) {
-      var observer = new MutationObserver(update);
+    // Detect a floating cart inserted after initialization.
+    new MutationObserver(function () {
+      if (document.getElementById('floatingCartBar') !== cart) update();
+    }).observe(document.body, { childList: true, subtree: true });
 
-      observer.observe(cart, {
-        attributes: true,
-        attributeFilter: ['class', 'style']
-      });
-
-      // Adjust when responsive cart height changes
-      if ('ResizeObserver' in window) {
-        var resizeObserver = new ResizeObserver(
-          positionBackToTop
-        );
-        resizeObserver.observe(cart);
-      }
-    }
+    document.addEventListener('transitionend', function (event) {
+      if (event.target === cart) positionBackToTop();
+    });
 
     update();
 
+    // Suppress the floating cart until scrolling has settled.
+    var restoreTimer;
+    var scrollingToTop = false;
+
+    function restoreCart() {
+      clearTimeout(restoreTimer);
+      scrollingToTop = false;
+      document.body.classList.remove('rcr-scrolling-to-top');
+      update();
+    }
+
+    function scheduleRestore() {
+      if (!scrollingToTop) return;
+      clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(restoreCart, 180);
+    }
+
+    window.addEventListener('scroll', scheduleRestore, { passive: true });
+
     // Scroll to top
     button.addEventListener('click', function () {
+      if (document.body.id === 'productinfoBody') {
+        scrollingToTop = true;
+        document.body.classList.add('rcr-scrolling-to-top');
+        scheduleRestore();
+      }
       window.scrollTo({
         top: 0,
         behavior: window.matchMedia(
